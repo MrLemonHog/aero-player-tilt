@@ -123,6 +123,44 @@ public final class BodyTiltController {
                                        @javax.annotation.Nullable java.util.UUID shipId,
                                        @javax.annotation.Nullable TiltPrediction.Landing landing,
                                        boolean airborneOverDeck) {
+        Quaternionf before = new Quaternionf(bodyTilt);
+        advance(surfaceNormal, deltaTime, hold, shipRotation, shipId, landing, airborneOverDeck);
+        keepHeadClear(before);
+    }
+
+    private static void keepHeadClear(Quaternionf before) {
+        Player player = Minecraft.getInstance().player;
+        if (player == null || BootsController.attached() || ClientPlayerTilt.apiDrivesBody()) return;
+        if (bodyTilt.equals(before, 1.0e-6f) || tiltAngle(bodyTilt) < tiltAngle(before)) return;
+
+        double was = com.mlh.aero_player_tilt.tilt.TiltedPlayerBox.headDepth(player, leaned(before));
+        Quaternionf wanted = new Quaternionf(bodyTilt);
+        if (com.mlh.aero_player_tilt.tilt.TiltedPlayerBox.headDepth(player, leaned(wanted)) <= was + 1.0e-4) return;
+
+        float low = 0f;
+        float high = 1f;
+        for (int i = 0; i < 5; i++) {
+            float mid = (low + high) / 2f;
+            Quaternionf tried = new Quaternionf(before).slerp(wanted, mid).normalize();
+            if (com.mlh.aero_player_tilt.tilt.TiltedPlayerBox.headDepth(player, leaned(tried)) <= was + 1.0e-4) low = mid;
+            else high = mid;
+        }
+
+        bodyTilt.set(before).slerp(wanted, low).normalize();
+    }
+
+    private static Quaterniond leaned(Quaternionf raw) {
+        return PlayerTilt.leanPartially(
+                com.mlh.aero_player_tilt.client.compat.PhysicsModCompat.steadyLean(new Quaterniond(raw)));
+    }
+
+    private static void advance(@javax.annotation.Nullable Vector3f surfaceNormal,
+                                float deltaTime,
+                                boolean hold,
+                                @javax.annotation.Nullable Quaternionf shipRotation,
+                                @javax.annotation.Nullable java.util.UUID shipId,
+                                @javax.annotation.Nullable TiltPrediction.Landing landing,
+                                boolean airborneOverDeck) {
         if (hold) holdTicks += deltaTime;
         else holdTicks = 0f;
 

@@ -16,6 +16,6 @@ public abstract class WorldCollisionTiltMixin {
         if (!(self instanceof Player player) || !player.isLocalPlayer()) return original.call(motion);
 
         Vec3 tilted = TiltedPlayerBox.collideWithWorld(self, motion);
-        return tilted != null ? tilted : original.call(motion);
+        return tilted != null ? tilted : TiltedPlayerBox.keepHeadOut(self, original.call(motion));
     }
 }

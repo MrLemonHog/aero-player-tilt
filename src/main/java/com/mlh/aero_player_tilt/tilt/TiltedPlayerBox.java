@@ -25,6 +25,8 @@ public final class TiltedPlayerBox {
 
     private static final double STEEP_UP_Y = Math.cos(Math.toRadians(45.0));
 
+    private static final double HEAD_UPRIGHT_Y = Math.cos(Math.toRadians(1.0));
+
     private static final double WORLD_SKIN = 1.0E-3;
 
     private static final double WORLD_STEP = 0.1;
@@ -84,32 +86,12 @@ public final class TiltedPlayerBox {
 
         Vector3d start = new Vector3d(body.getPosition());
         Vector3d moved = new Vector3d();
-        int steps = Math.max(1, Math.min(10, (int) Math.ceil(motion.length() / WORLD_STEP)));
-        double[] step = {motion.x / steps, motion.y / steps, motion.z / steps};
 
         net.minecraft.world.phys.Vec3 velocity = entity.getDeltaMovement();
         double[] carried = {velocity.x, velocity.y, velocity.z};
-        boolean touched = false;
 
+        boolean touched = walk(entity, body, start, motion, moved, carried);
         double depth = depth(entity, body, start, moved);
-
-        for (int i = 0; i < steps; i++) {
-            for (int axis : WORLD_AXES) {
-                if (step[axis] == 0.0) continue;
-
-                moved.setComponent(axis, moved.get(axis) + step[axis]);
-                double deeper = depth(entity, body, start, moved);
-                if (deeper <= depth + 1.0e-6) {
-                    depth = deeper;
-                    continue;
-                }
-
-                moved.setComponent(axis, moved.get(axis) - step[axis]);
-                step[axis] = 0.0;
-                carried[axis] = 0.0;
-                touched = true;
-            }
-        }
 
         double easeOut = WORLD_EASE_OUT;
         for (int pass = 0; pass < 4 && depth > 0.0 && easeOut > 1.0e-6; pass++) {
@@ -133,6 +115,94 @@ public final class TiltedPlayerBox {
 
         entity.setDeltaMovement(carried[0], carried[1], carried[2]);
         return new net.minecraft.world.phys.Vec3(moved.x, moved.y, moved.z);
+    }
+
+    public static net.minecraft.world.phys.Vec3 keepHeadOut(Entity entity, net.minecraft.world.phys.Vec3 plain) {
+        OrientedBoundingBox3d head = headBody(entity);
+        if (head == null) return plain;
+
+        Vector3d start = new Vector3d(head.getPosition());
+        double before = depth(entity, head, start, new Vector3d());
+        double after = depth(entity, head, start, new Vector3d(plain.x, plain.y, plain.z));
+        if (after <= before + 1.0e-6) return plain;
+
+        Vector3d moved = new Vector3d();
+        net.minecraft.world.phys.Vec3 velocity = entity.getDeltaMovement();
+        double[] carried = {velocity.x, velocity.y, velocity.z};
+
+        if (!walk(entity, head, start, plain, moved, carried)) return plain;
+
+        net.minecraft.world.phys.Vec3 kept = new net.minecraft.world.phys.Vec3(moved.x, moved.y, moved.z);
+        if (!entity.level().noCollision(entity, entity.getBoundingBox().move(kept))) return plain;
+
+        entity.setDeltaMovement(carried[0], carried[1], carried[2]);
+        return kept;
+    }
+
+    private static boolean walk(Entity entity, OrientedBoundingBox3d body, Vector3d start,
+                                net.minecraft.world.phys.Vec3 motion, Vector3d moved, double[] carried) {
+        int steps = Math.max(1, Math.min(10, (int) Math.ceil(motion.length() / WORLD_STEP)));
+        double[] step = {motion.x / steps, motion.y / steps, motion.z / steps};
+        boolean touched = false;
+
+        double depth = depth(entity, body, start, moved);
+
+        for (int i = 0; i < steps; i++) {
+            for (int axis : WORLD_AXES) {
+                if (step[axis] == 0.0) continue;
+
+                moved.setComponent(axis, moved.get(axis) + step[axis]);
+                double deeper = depth(entity, body, start, moved);
+                if (deeper <= depth + 1.0e-6) {
+                    depth = deeper;
+                    continue;
+                }
+
+                moved.setComponent(axis, moved.get(axis) - step[axis]);
+                step[axis] = 0.0;
+                carried[axis] = 0.0;
+                touched = true;
+            }
+        }
+
+        return touched;
+    }
+
+    public static double headDepth(Entity entity, Quaterniond tilt) {
+        SubLevel deck = DeckFrame.forBox(entity);
+        Quaterniond orientation = deck != null
+                ? BoxOrientation.forBox(tilt, deck.lastPose(), new Quaterniond())
+                : new Quaterniond(tilt);
+
+        Vector3d push = worldPush(entity, headBox(entity, orientation));
+        return push == null ? 0.0 : push.length();
+    }
+
+    @Nullable
+    private static OrientedBoundingBox3d headBody(Entity entity) {
+        Quaterniond orientation = boxOrientation(entity);
+        if (orientation == null) return null;
+
+        double upY = orientation.transform(new Vector3d(0.0, 1.0, 0.0)).y;
+        if (upY <= STEEP_UP_Y || upY > HEAD_UPRIGHT_Y) return null;
+
+        return headBox(entity, orientation);
+    }
+
+    private static OrientedBoundingBox3d headBox(Entity entity, Quaterniond orientation) {
+        AABB bounds = entity.getBoundingBox();
+        double lift = Math.min(entity.maxUpStep(), bounds.getYsize() * 0.5);
+        double height = bounds.getYsize() - lift;
+
+        Vector3d center = orientation.transform(new Vector3d(0.0, lift + height / 2.0, 0.0));
+        center.add(entity.getX(), entity.getY(), entity.getZ());
+
+        return new OrientedBoundingBox3d(
+                center.x, center.y, center.z,
+                Math.max(0.0, bounds.getXsize() - 2.0 * WORLD_SKIN),
+                Math.max(0.0, height - 2.0 * WORLD_SKIN),
+                Math.max(0.0, bounds.getZsize() - 2.0 * WORLD_SKIN),
+                orientation, ((LevelExtension) entity.level()).sable$getJOMLSink());
     }
 
     public static double worldDepth(Entity entity, Quaterniond tilt, SubLevel deck) {
