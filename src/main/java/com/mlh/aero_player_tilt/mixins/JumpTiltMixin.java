@@ -12,7 +12,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -48,6 +50,12 @@ public abstract class JumpTiltMixin implements DeckFlightAccess {
 
     @Unique
     private static final int AERO$MAX_DECK_JUMP_TICKS = 100;
+
+    @Unique
+    private static final double AERO$DECK_REACH = 8.0;
+
+    @Unique
+    private boolean aero$unanchored = false;
 
     @Unique
     private boolean aero$groundedBeforeTravel = true;
@@ -228,6 +236,7 @@ public abstract class JumpTiltMixin implements DeckFlightAccess {
                 self, aero$groundedBeforeTravel, aero$deckJump);
 
         boolean onGround = caught || self.onGround();
+        if (booted || onGround) aero$unanchored = false;
 
         Vector3d correction = null;
         if (booted) {
@@ -293,6 +302,8 @@ public abstract class JumpTiltMixin implements DeckFlightAccess {
 
         if (com.mlh.aero_player_tilt.tilt.TiltPolicy.deckGravity() == DeckGravity.WORLD) return false;
 
+        if (aero$unanchored) return false;
+
         if (aero$deckJump) return true;
 
         return PlayerTilt.isRenderTilted(self);
@@ -326,6 +337,13 @@ public abstract class JumpTiltMixin implements DeckFlightAccess {
         Vector3d up = booted ? Boots.pullUp(self, new Vector3d()) : null;
         if (up == null) up = tilt.transform(new Vector3d(0.0, 1.0, 0.0));
 
+        if (!booted && !aero$leadsToDeck(self, up)) {
+            aero$unanchored = true;
+            aero$deckJump = false;
+            aero$deckJumpTicks = 0;
+            return null;
+        }
+
         Vec3 velocity = self.getDeltaMovement();
 
         Vector3d beforeDrag = new Vector3d(
@@ -353,6 +371,22 @@ public abstract class JumpTiltMixin implements DeckFlightAccess {
 
         self.addDeltaMovement(new Vec3(correction.x, correction.y, correction.z));
         return correction;
+    }
+
+    @Unique
+    private static boolean aero$leadsToDeck(LivingEntity self, Vector3d up) {
+        double half = self.getBbHeight() * 0.5;
+        double reach = half + AERO$DECK_REACH * Math.max(1.0, self.getBbHeight() / 1.8);
+
+        Vec3 from = self.position().add(up.x * half, up.y * half, up.z * half);
+        Vec3 to = from.subtract(up.x * reach, up.y * reach, up.z * reach);
+
+        Level level = self.level();
+        HitResult hit = level.clip(new ClipContext(
+                from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+
+        return hit.getType() != HitResult.Type.MISS
+                && dev.ryanhcode.sable.Sable.HELPER.getContaining(level, hit.getLocation()) != null;
     }
 
     @Unique

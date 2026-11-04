@@ -258,6 +258,7 @@ public final class BootsController {
 
         if (attached && deck() == null) {
             release();
+            adrift = !player.onGround();
             return;
         }
 
