@@ -12,6 +12,7 @@
     "CreativeFlightTiltMixin",
     "EntityHitTiltMixin",
     "EntityReachTiltMixin",
+    "EyeFluidTiltMixin",
     "JumpTiltMixin",
     "MoveCheckTiltMixin",
     "PlayerFitTiltMixin",

@@ -189,6 +189,18 @@ public final class PlayerTilt {
         return isTilted(entity) ? 0.0f : entity.getEyeHeight();
     }
 
+    @Nullable
+    public static net.minecraft.world.phys.Vec3 eyePosition(@Nullable Entity entity) {
+        if (!(entity instanceof Player)) return null;
+
+        Quaterniond tilt = getRenderOrientation(entity, 1.0f);
+        if (tilt == null) return null;
+
+        org.joml.Vector3d eye = Boots.footing(entity, tilt)
+                .transform(new org.joml.Vector3d(0.0, entity.getEyeHeight(), 0.0));
+        return entity.position().add(eye.x, eye.y, eye.z);
+    }
+
     public static double eyeDisplacement(@Nullable Entity entity) {
         if (entity == null) return 0.0;
 
