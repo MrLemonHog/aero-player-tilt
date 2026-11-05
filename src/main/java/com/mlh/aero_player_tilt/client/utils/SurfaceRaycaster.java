@@ -66,9 +66,14 @@ public final class SurfaceRaycaster {
     public static Floor survey(LocalPlayer player, float partialTick, @Nullable ClientSubLevel only) {
         Level level = player.level();
         double size = BodyScale.of(player);
-        Vec3[] origins = buildRayOrigins(player.position(), radius() * size);
-        double feetY = player.getY();
+        Vec3 feet = player.getPosition(partialTick)
+                .add(com.mlh.aero_player_tilt.client.tilt.TiltRenderPivot.arcDrift(player, partialTick));
+        Vec3[] origins = buildRayOrigins(feet, radius() * size);
+        double feetY = feet.y;
         double up = offsetUp() * size;
+
+        Vector3f prefer = com.mlh.aero_player_tilt.client.tilt.BodyTiltController.getRawTilt()
+                .transform(new Vector3f(0f, 1f, 0f)).normalize();
 
         Vector3f sum = new Vector3f();
         double total = 0.0;
@@ -77,6 +82,12 @@ public final class SurfaceRaycaster {
 
         List<Tally> tallies = new ArrayList<>(2);
 
+        dev.ryanhcode.sable.mixinterface.clip_overwrite.LevelPoseProviderExtension poses =
+                level instanceof dev.ryanhcode.sable.mixinterface.clip_overwrite.LevelPoseProviderExtension drawn
+                        ? drawn : null;
+        if (poses != null) poses.sable$pushPoseSupplier(sub -> ((ClientSubLevel) sub).renderPose(partialTick));
+
+        try {
         for (Vec3 origin : origins) {
             Vec3 from = new Vec3(origin.x, origin.y + up, origin.z);
             Vec3 to   = new Vec3(origin.x, origin.y + offsetDown(), origin.z);
@@ -115,15 +126,16 @@ public final class SurfaceRaycaster {
                 continue;
             }
 
-            double weight = weigh(Math.max(0.0, feetY - contactY(deck, hit))) * fade;
+            double weight = weigh(Math.max(0.0, feetY - contactY(deck, hit, partialTick))) * fade;
+            float pull = (float) (weight * agreement(normal, prefer));
 
-            sum.add(new Vector3f(normal).mul((float) weight));
+            sum.add(new Vector3f(normal).mul(pull));
             total += weight;
             hits++;
 
             if (deck != null) {
                 tally.weight += weight;
-                tally.sum.add(new Vector3f(normal).mul((float) weight));
+                tally.sum.add(new Vector3f(normal).mul(pull));
             } else {
                 world += weight;
             }
@@ -132,6 +144,9 @@ public final class SurfaceRaycaster {
                     deck == null ? 0.35f : 0.2f,
                     deck == null ? 0.6f : 1f,
                     deck == null ? 1f : 0.2f);
+        }
+        } finally {
+            if (poses != null) poses.sable$popPoseSupplier();
         }
 
         if (hits == 0 || sum.lengthSquared() < DEGENERATE) {
@@ -185,12 +200,27 @@ public final class SurfaceRaycaster {
         return 1.0 / (1.0 + reach * reach);
     }
 
-    private static double contactY(@Nullable ClientSubLevel deck, BlockHitResult hit) {
+    private static double contactY(@Nullable ClientSubLevel deck, BlockHitResult hit, float partialTick) {
         Vec3 point = hit.getLocation();
         if (deck == null) return point.y;
 
-        return deck.logicalPose()
+        return deck.renderPose(partialTick)
                 .transformPosition(new org.joml.Vector3d(point.x, point.y, point.z)).y;
+    }
+
+    private static final double AGREE_FULL = Math.cos(Math.toRadians(35.0));
+
+    private static final double AGREE_NONE = Math.cos(Math.toRadians(80.0));
+
+    private static final double AGREE_FLOOR = 0.02;
+
+    private static double agreement(Vector3f normal, Vector3f prefer) {
+        double cos = normal.dot(prefer);
+        if (cos >= AGREE_FULL) return 1.0;
+        if (cos <= AGREE_NONE) return AGREE_FLOOR;
+
+        double t = (cos - AGREE_NONE) / (AGREE_FULL - AGREE_NONE);
+        return AGREE_FLOOR + (1.0 - AGREE_FLOOR) * t * t * (3.0 - 2.0 * t);
     }
 
     private static Vec3[] buildRayOrigins(Vec3 feet, double radius) {

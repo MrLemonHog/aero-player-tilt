@@ -39,10 +39,14 @@ public class SnapSlider extends AbstractSliderButton {
     @Override
     protected void updateMessage() {
         double v = real();
-        if (v == Math.floor(v) && !Double.isInfinite(v))
-            setMessage(Component.literal(String.valueOf((int) v)));
-        else
-            setMessage(Component.literal(String.format("%.3f", v)));
+        if (step == Math.floor(step) && min == Math.floor(min) && !Double.isInfinite(v)) {
+            setMessage(Component.literal(String.valueOf(Math.round(v))));
+            return;
+        }
+
+        String s = String.format("%.3f", v).replaceAll("0+$", "");
+        if (s.endsWith(".") || s.endsWith(",")) s += "0";
+        setMessage(Component.literal(s));
     }
 
     @Override

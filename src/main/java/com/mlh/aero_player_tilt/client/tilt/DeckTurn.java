@@ -75,14 +75,15 @@ public final class DeckTurn {
         LAST.set(current);
         state = "on";
 
-        if (Math.abs(relative.w) < 1.0e-9 || Math.abs(world.w) < 1.0e-9) return;
+        if (relative.w < 0.0) relative.set(-relative.x, -relative.y, -relative.z, -relative.w);
+        if (world.w < 0.0) world.set(-world.x, -world.y, -world.z, -world.w);
 
-        double delta = Math.toDegrees(2.0 * relative.y / relative.w);
+        double delta = Math.toDegrees(2.0 * Math.atan2(relative.y, relative.w));
         if (!Double.isFinite(delta) || delta == 0.0) return;
 
         applied += delta;
         pending += delta;
-        deckWorld += Math.toDegrees(2.0 * world.y / world.w);
+        deckWorld += Math.toDegrees(2.0 * Math.atan2(world.y, world.w));
 
         float step = (float) delta;
         player.yBodyRot -= step;
