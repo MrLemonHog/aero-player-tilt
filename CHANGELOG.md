@@ -1,4 +1,16 @@
 # Changelog
+## 0.3.1
+
+### Changed
+- Smoother tilt and camera, the sharpest jerks are about 4 times softer than in 0.3.0
+- No more camera jolts on spinning sub-levels
+
+### Fixed
+- Fixed being launched after magnetic boots let go of a broken or removed sub-level
+- Fixed breathing underwater while tilted with the head under water
+- Fixed the head going into world blocks while tilted
+- Fixed slider values
+
 ## 0.3.0
 
 ### Added
