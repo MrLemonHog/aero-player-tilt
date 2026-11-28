@@ -99,6 +99,8 @@ public final class ApiRegistry {
 
     private static final Map<Entity, Quaterniond> SERVER_ENTITY_TILTS = Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static volatile boolean serverEntityTilts;
+
     private static final Map<Integer, SyncedTilt> CLIENT_ENTITY_TILTS = new ConcurrentHashMap<>();
 
     private static final AtomicReference<List<Entry<TiltSource>>> SOURCES = new AtomicReference<>(List.of());
@@ -260,7 +262,7 @@ public final class ApiRegistry {
         if (entity == null || entity instanceof Player) return null;
 
         if (!entity.level().isClientSide) {
-            if (SERVER_ENTITY_TILTS.isEmpty()) return null;
+            if (!serverEntityTilts || SERVER_ENTITY_TILTS.isEmpty()) return null;
             Quaterniond tilt = SERVER_ENTITY_TILTS.get(entity);
             return tilt == null ? null : new Quaterniond(tilt);
         }
@@ -291,7 +293,7 @@ public final class ApiRegistry {
     }
 
     public static void sendEntityTilt(ServerPlayer viewer, Entity target) {
-        if (SERVER_ENTITY_TILTS.isEmpty() || target instanceof Player) return;
+        if (!serverEntityTilts || SERVER_ENTITY_TILTS.isEmpty() || target instanceof Player) return;
 
         Quaterniond tilt = SERVER_ENTITY_TILTS.get(target);
         if (tilt == null || !viewer.connection.hasChannel(EntityTiltPayload.TYPE)) return;
@@ -521,8 +523,15 @@ public final class ApiRegistry {
                 return;
             }
 
-            if (rotation == null) SERVER_ENTITY_TILTS.remove(entity);
-            else SERVER_ENTITY_TILTS.put(entity, new Quaterniond(rotation));
+            synchronized (SERVER_ENTITY_TILTS) {
+                if (rotation == null) {
+                    SERVER_ENTITY_TILTS.remove(entity);
+                    serverEntityTilts = !SERVER_ENTITY_TILTS.isEmpty();
+                } else {
+                    serverEntityTilts = true;
+                    SERVER_ENTITY_TILTS.put(entity, new Quaterniond(rotation));
+                }
+            }
 
             EntityTiltPayload payload = EntityTiltPayload.of(entity.getId(), rotation, smoothTicks);
             for (ServerPlayer viewer : ((ServerLevel) entity.level()).players()) {

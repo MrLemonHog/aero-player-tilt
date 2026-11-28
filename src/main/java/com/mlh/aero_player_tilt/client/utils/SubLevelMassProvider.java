@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public final class SubLevelMassProvider {
@@ -19,9 +21,9 @@ public final class SubLevelMassProvider {
 
     private static final long BUILD_CACHE_MS = 5000;
 
-    private static UUID builtId = null;
-    private static long builtAtMs = Long.MIN_VALUE;
-    private static double builtMass = 0.0;
+    private record Built(double mass, long atMs) {}
+
+    private static final Map<UUID, Built> BUILT = new HashMap<>();
 
     public static double getMass(ClientSubLevel sl, BoundingBox3ic bounds) {
         Double ready = readyServerMass(sl);
@@ -52,12 +54,13 @@ public final class SubLevelMassProvider {
     private static double builtMassCached(ClientSubLevel sl, BoundingBox3ic bounds) {
         UUID id = sl.getUniqueId();
         long now = System.currentTimeMillis();
-        if (id.equals(builtId) && now - builtAtMs < BUILD_CACHE_MS) {
-            return builtMass;
+        Built cached = BUILT.get(id);
+        if (cached != null && now - cached.atMs() < BUILD_CACHE_MS) {
+            return cached.mass();
         }
-        builtMass = MassTracker.build(sl.getLevel(), bounds).getMass();
-        builtId = id;
-        builtAtMs = now;
-        return builtMass;
+        double mass = MassTracker.build(sl.getLevel(), bounds).getMass();
+        BUILT.values().removeIf(old -> now - old.atMs() >= BUILD_CACHE_MS);
+        BUILT.put(id, new Built(mass, now));
+        return mass;
     }
 }

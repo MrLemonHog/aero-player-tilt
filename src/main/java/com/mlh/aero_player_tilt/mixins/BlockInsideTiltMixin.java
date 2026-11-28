@@ -15,6 +15,7 @@ public abstract class BlockInsideTiltMixin {
     @Inject(method = "entityInside", at = @At("HEAD"), cancellable = true)
     private void aeroCamSync$onlyWhereTheBodyIs(Level level, BlockPos pos, Entity entity,
                                                 CallbackInfo ci) {
+        if (((BlockBehaviour.BlockStateBase) (Object) this).isAir()) return;
         if (InsideBlockReach.reached(entity, level, pos)) return;
 
         ci.cancel();

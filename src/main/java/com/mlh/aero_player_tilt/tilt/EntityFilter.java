@@ -9,6 +9,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.vehicle.Boat;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -29,7 +30,7 @@ public final class EntityFilter {
             return TiltPolicy.tiltItems() && ITEMS.allows(TiltPolicy.itemListMode(), TiltPolicy.itemList(),
                     item.getItem().getItemHolder(), Registries.ITEM);
         }
-        if (entity instanceof LivingEntity) {
+        if (entity instanceof LivingEntity || entity instanceof Boat) {
             return TiltPolicy.tiltMobs() && MOBS.allows(TiltPolicy.mobListMode(), TiltPolicy.mobList(),
                     entity.getType().builtInRegistryHolder(), Registries.ENTITY_TYPE);
         }

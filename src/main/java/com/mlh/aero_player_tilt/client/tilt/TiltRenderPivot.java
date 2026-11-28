@@ -6,6 +6,7 @@ import dev.ryanhcode.sable.api.entity.EntitySubLevelUtil;
 import dev.ryanhcode.sable.mixinhelpers.camera.camera_rotation.EntitySubLevelRotationHelper;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -37,6 +38,32 @@ public final class TiltRenderPivot {
     }
 
     @Nullable
+    public static Quaterniond seatTilt(Entity passenger, float partialTick) {
+        Entity vehicle = passenger.getVehicle();
+        if (vehicle == null || vehicle instanceof Player || !PlayerTilt.isRenderTilted(vehicle)) return null;
+
+        return PhysicsModCompat.apply(vehicle, partialTick, PlayerTilt.getModelOrientation(vehicle, partialTick));
+    }
+
+    @Nullable
+    public static Vec3 anchor(Entity entity, float partialTick) {
+        Quaterniond seat = seatTilt(entity, partialTick);
+        if (seat != null) {
+            Entity vehicle = entity.getVehicle();
+            Vec3 base = vehicle.getPosition(partialTick);
+            Vec3 offset = entity.getPosition(partialTick).subtract(base);
+            Quaterniond steady = PlayerTilt.getModelOrientation(vehicle, partialTick);
+            Vector3d turned = new Vector3d(offset.x, offset.y, offset.z);
+            if (steady != null) steady.transformInverse(turned);
+            seat.transform(turned);
+            return base.add(arcDrift(vehicle, partialTick)).add(turned.x, turned.y, turned.z);
+        }
+
+        Vec3 drift = arcDrift(entity, partialTick);
+        return drift == Vec3.ZERO ? null : entity.getPosition(partialTick).add(drift);
+    }
+
+    @Nullable
     public static Vector3d correction(Entity entity, float partialTick, Vector3d dest) {
         if (!EntitySubLevelUtil.shouldKick(entity)) return null;
 
@@ -47,9 +74,10 @@ public final class TiltRenderPivot {
             return null;
         }
 
-        Quaterniond tilt = PhysicsModCompat.apply(entity, partialTick,
+        Quaterniond seat = seatTilt(entity, partialTick);
+        Quaterniond tilt = seat != null ? seat : PhysicsModCompat.apply(entity, partialTick,
                 PlayerTilt.getModelOrientation(entity, partialTick));
-        Vec3 shift = PhysicsModCompat.untrackedShift(entity, partialTick);
+        Vec3 shift = seat != null ? Vec3.ZERO : PhysicsModCompat.untrackedShift(entity, partialTick);
 
         if (tilt == null) {
             if (shift == Vec3.ZERO) return null;
@@ -57,11 +85,13 @@ public final class TiltRenderPivot {
         }
 
         double eyeHeight = entity.getEyeHeight();
-        double arm = eyeHeight - Math.min(PlayerTilt.modelPivot(entity, partialTick), eyeHeight);
+        double arm = seat != null ? eyeHeight
+                : eyeHeight - Math.min(PlayerTilt.modelPivot(entity, partialTick), eyeHeight);
         Vector3d pivot = tilt.transformInverse(dest.set(0.0, arm, 0.0));
         dest.set(-pivot.x, arm - pivot.y, -pivot.z);
 
-        Vec3 move = PhysicsModCompat.tracked(entity)
+        Vec3 move = seat != null ? Vec3.ZERO
+                : PhysicsModCompat.tracked(entity)
                 ? PhysicsModCompat.drift(entity, partialTick, eyeHeight).scale(-1.0)
                 : shift;
         if (move.lengthSqr() > 0.0) {

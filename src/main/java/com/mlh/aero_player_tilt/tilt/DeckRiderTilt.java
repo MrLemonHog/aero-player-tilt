@@ -9,10 +9,6 @@ import org.joml.Vector3d;
 
 import javax.annotation.Nullable;
 
-import java.util.Collections;
-import java.util.Map;
-import java.util.WeakHashMap;
-
 public final class DeckRiderTilt {
     private DeckRiderTilt() {}
 
@@ -26,9 +22,6 @@ public final class DeckRiderTilt {
 
     private record Ride(SubLevel deck, int tick) {}
 
-    private static final Map<Entity, Ride> HELD =
-            Collections.synchronizedMap(new WeakHashMap<>());
-
     @Nullable
     public static Quaterniond orientation(@Nullable Entity entity, float partialTicks) {
         if (com.mlh.aero_player_tilt.apiimpl.ApiRegistry.excluded(entity)) return null;
@@ -39,6 +32,14 @@ public final class DeckRiderTilt {
         Quaterniond api = com.mlh.aero_player_tilt.apiimpl.ApiRegistry.entityTilt(entity, partialTicks);
         if (api != null) return api;
 
+        if (entity != null && entity.getVehicle() != null) return PlayerTilt.seatTilt(entity, partialTicks);
+
+        Quaterniond live = deckTilt(entity, partialTicks);
+        return entity instanceof DeckRider rider ? rider.aero$eased(live, partialTicks) : live;
+    }
+
+    @Nullable
+    public static Quaterniond deckTilt(@Nullable Entity entity, float partialTicks) {
         SubLevel deck = tiltingDeck(entity);
         if (deck == null) return null;
 
@@ -56,7 +57,9 @@ public final class DeckRiderTilt {
 
         return com.mlh.aero_player_tilt.apiimpl.ApiRegistry.syncedEntityTilt(entity) != null
                 || com.mlh.aero_player_tilt.apiimpl.ApiRegistry.entityTilt(entity, 1.0f) != null
-                || tiltingDeck(entity) != null;
+                || PlayerTilt.isSeated(entity)
+                || tiltingDeck(entity) != null
+                || (entity instanceof DeckRider rider && rider.aero$easing());
     }
 
     @Nullable
@@ -71,7 +74,7 @@ public final class DeckRiderTilt {
         if (!EntityFilter.allows(entity)) return null;
 
         if (entity.getVehicle() != null) {
-            HELD.remove(entity);
+            if (held(entity) != null) hold(entity, null);
             return null;
         }
 
@@ -85,10 +88,19 @@ public final class DeckRiderTilt {
     }
 
     private static void remember(Entity entity, SubLevel deck) {
-        Ride ride = HELD.get(entity);
+        Ride ride = held(entity);
         if (ride != null && ride.deck() == deck && ride.tick() == entity.tickCount) return;
 
-        HELD.put(entity, new Ride(deck, entity.tickCount));
+        hold(entity, new Ride(deck, entity.tickCount));
+    }
+
+    @Nullable
+    private static Ride held(Entity entity) {
+        return ((DeckRider) entity).aero$heldRide() instanceof Ride ride ? ride : null;
+    }
+
+    private static void hold(Entity entity, @Nullable Ride ride) {
+        ((DeckRider) entity).aero$holdRide(ride);
     }
 
     private static boolean tilting(@Nullable SubLevel deck) {
@@ -99,13 +111,13 @@ public final class DeckRiderTilt {
 
     @Nullable
     private static SubLevel heldDeck(Entity entity) {
-        Ride ride = HELD.get(entity);
+        Ride ride = held(entity);
         if (ride == null) return null;
 
         int age = entity.tickCount - ride.tick();
         if (age >= 0 && age <= HOLD_TICKS && tilting(ride.deck())) return ride.deck();
 
-        HELD.remove(entity);
+        hold(entity, null);
         return null;
     }
 

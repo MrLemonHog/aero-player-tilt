@@ -33,7 +33,7 @@ public class EntityRenderPivotMixin {
                                                      PoseStack poseStack, MultiBufferSource buffer,
                                                      int packedLight, CallbackInfo ci) {
         aero$snap.zero();
-        if (com.mlh.aero_player_tilt.client.compat.RealCameraCompat.drawsSelf(entity)) return;
+        if (aero$untouched(entity)) return;
 
         Vector3d correction = TiltRenderPivot.correction(entity, partialTicks, new Vector3d());
         if (correction != null) {
@@ -42,9 +42,8 @@ public class EntityRenderPivotMixin {
                     correction.y / aero$axis(scaled.y),
                     correction.z / aero$axis(scaled.z));
 
-            Vec3 drift = TiltRenderPivot.arcDrift(entity, partialTicks);
-            if (drift != Vec3.ZERO) {
-                Vec3 arc = entity.getPosition(partialTicks).add(drift);
+            Vec3 arc = TiltRenderPivot.anchor(entity, partialTicks);
+            if (arc != null) {
                 Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
                 Matrix4f pose = poseStack.last().pose();
                 Vector3f at = pose.transformPosition(new Vector3f());
@@ -56,6 +55,12 @@ public class EntityRenderPivotMixin {
                 poseStack.translate(aero$snap.x, aero$snap.y, aero$snap.z);
             }
         }
+    }
+
+    @Unique
+    private static boolean aero$untouched(Entity entity) {
+        return com.mlh.aero_player_tilt.client.compat.RealCameraCompat.drawsSelf(entity)
+                || com.mlh.aero_player_tilt.client.tilt.GuiPlayer.upright(entity);
     }
 
     @Unique
@@ -76,7 +81,7 @@ public class EntityRenderPivotMixin {
             poseStack.translate(-aero$snap.x, -aero$snap.y, -aero$snap.z);
             aero$snap.zero();
         }
-        if (com.mlh.aero_player_tilt.client.compat.RealCameraCompat.drawsSelf(entity)) return;
+        if (aero$untouched(entity)) return;
 
         Vector3d correction = TiltRenderPivot.correction(entity, partialTicks, new Vector3d());
         if (correction == null) return;

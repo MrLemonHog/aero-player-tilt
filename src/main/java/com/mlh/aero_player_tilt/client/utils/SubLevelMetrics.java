@@ -6,6 +6,8 @@ import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public final class SubLevelMetrics {
@@ -15,9 +17,9 @@ public final class SubLevelMetrics {
 
     private static final long BLOCKS_CACHE_MS = 5000;
 
-    private static UUID blocksId = null;
-    private static long blocksAtMs = Long.MIN_VALUE;
-    private static int blocksCached = 0;
+    private record Counted(int blocks, long atMs) {}
+
+    private static final Map<UUID, Counted> BLOCKS = new HashMap<>();
 
     public static Metrics get(ClientSubLevel sl) {
         BoundingBox3ic b = sl.getPlot().getBoundingBox();
@@ -39,8 +41,9 @@ public final class SubLevelMetrics {
     private static int countBlocksCached(ClientSubLevel sl, BoundingBox3ic b) {
         UUID id = sl.getUniqueId();
         long now = System.currentTimeMillis();
-        if (id.equals(blocksId) && now - blocksAtMs < BLOCKS_CACHE_MS) {
-            return blocksCached;
+        Counted cached = BLOCKS.get(id);
+        if (cached != null && now - cached.atMs() < BLOCKS_CACHE_MS) {
+            return cached.blocks();
         }
 
         Level level = sl.getLevel();
@@ -52,9 +55,8 @@ public final class SubLevelMetrics {
                 for (int z = b.minZ(); z <= b.maxZ(); z++)
                     if (!level.getBlockState(p.set(x, y, z)).isAir()) count++;
 
-        blocksCached = count;
-        blocksId = id;
-        blocksAtMs = now;
+        BLOCKS.values().removeIf(old -> now - old.atMs() >= BLOCKS_CACHE_MS);
+        BLOCKS.put(id, new Counted(count, now));
         return count;
     }
 }

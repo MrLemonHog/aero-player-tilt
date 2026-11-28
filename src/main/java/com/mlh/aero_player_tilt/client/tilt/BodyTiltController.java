@@ -16,6 +16,8 @@ public final class BodyTiltController {
     private static final Quaternionf bodyTilt = new Quaternionf();
     private static boolean wasComputingTilt = false;
 
+    private static final Quaternionf lastSeat = new Quaternionf();
+
     private static float holdTicks = 0f;
 
 
@@ -80,8 +82,14 @@ public final class BodyTiltController {
     public static void tickApplyState() {
         Minecraft mc = Minecraft.getInstance();
         boolean computing = shouldComputeTilt(mc.player);
+        if (!computing) {
+            org.joml.Quaterniond seat = com.mlh.aero_player_tilt.tilt.PlayerTilt.seatTilt(mc.player, 1.0f);
+            if (seat != null) lastSeat.set(seat);
+            else lastSeat.identity();
+        }
         if (computing && !wasComputingTilt) {
-            bodyTilt.identity();
+            bodyTilt.set(lastSeat);
+            lastSeat.identity();
             hasLastShipRotation = false;
             lastShipId = null;
             carrierId = null;
@@ -270,6 +278,7 @@ public final class BodyTiltController {
             Quaternionf aim = new Quaternionf().rotationTo(UP, landing.normal());
             clampTilt(aim, maxAngle);
 
+            // TODO: возможно стоит сделать чтобы при прыжке с сублевела на мировые блоки тоже выпрямляться через smoothOut
             float smoothIn = (float) ClientPlayerTilt.settings().smoothIn();
             float remaining = Math.max(landing.ticks() - TiltPrediction.settleLeadTicks(), 0f);
             float halfLife = smoothIn <= 0f ? 0f

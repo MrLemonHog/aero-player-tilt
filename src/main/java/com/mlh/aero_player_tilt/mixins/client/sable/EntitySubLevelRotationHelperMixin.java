@@ -46,6 +46,7 @@ public class EntitySubLevelRotationHelperMixin {
                                           EntitySubLevelRotationHelper.Type type,
                                           CallbackInfoReturnable<Quaterniond> cir) {
         if (type != EntitySubLevelRotationHelper.Type.ENTITY) return;
+        if (com.mlh.aero_player_tilt.client.tilt.GuiPlayer.upright(cameraEntity)) return;
 
         Quaterniond orientation = cir.getReturnValue();
         Quaterniond offset = PlayerTilt.modelOffset(cameraEntity, partialTicks);

@@ -1,4 +1,21 @@
 # Changelog
+## 0.3.2
+
+### Added
+- Boats now tilt too
+- Riding a tilted boat or mob tilts you with it
+
+### Changed
+- Less server load from mobs and items
+- Less lag when several sublevels are nearby
+
+### Compatibility
+- added Better Climbing([Issue #4](https://github.com/MrLemonHog/aero-player-tilt/issues/4))
+
+### Fixed
+- Fixed ridden mobs (pig, horse) not moving on sublevels
+- Fixed the player disappearing from the inventory screen while tilted on a sub-level. The player there is now always drawn upright
+
 ## 0.3.1
 
 ### Changed

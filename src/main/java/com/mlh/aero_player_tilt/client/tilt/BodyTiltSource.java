@@ -27,15 +27,19 @@ public final class BodyTiltSource implements TiltSource, AcsConditions {
     public boolean appliesTo(TiltContext context) {
         if (!claimsFrame(context.player(), context.partialTick())) return standDown();
 
-        if (ClientPlayerTilt.localDrawn()) saidGoodbye = false;
+        if (drawn(context.player())) saidGoodbye = false;
 
         return true;
     }
 
-    private static boolean claimsFrame(Player player, float partialTick) {
-        if (player.getVehicle() != null) return false;
+    private static boolean drawn(Player player) {
+        return ClientPlayerTilt.localDrawn() || PlayerTilt.isSeated(player);
+    }
 
-        if (ClientPlayerTilt.localDrawn()) return true;
+    private static boolean claimsFrame(Player player, float partialTick) {
+        if (player.getVehicle() != null && !PlayerTilt.isSeated(player)) return false;
+
+        if (drawn(player)) return true;
 
         return claiming && !saidGoodbye
                 && PlayerTilt.getModelOrientation(player, partialTick) != null;
@@ -94,7 +98,7 @@ public final class BodyTiltSource implements TiltSource, AcsConditions {
 
         Quaternionf handed = spendTakeOver(look, lean, context.deltaTicks());
 
-        saidGoodbye = !ClientPlayerTilt.localDrawn();
+        saidGoodbye = !drawn(context.player());
 
         com.mlh.aero_player_tilt.client.debug.FrameTrace.handed(
                 handed, takeOverDegrees(), takeOverLeft);

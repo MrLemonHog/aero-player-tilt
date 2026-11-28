@@ -112,6 +112,9 @@ public final class PlayerTilt {
     public static Quaterniond getRenderOrientation(@Nullable Entity entity, float partialTicks) {
         if (!(entity instanceof Player player)) return DeckRiderTilt.orientation(entity, partialTicks);
 
+        Quaterniond seat = seatTilt(player, partialTicks);
+        if (seat != null) return seat;
+
         if (!appliesTo(player)) return null;
 
         if (player.level().isClientSide) {
@@ -161,6 +164,7 @@ public final class PlayerTilt {
 
     public static boolean isRenderTilted(@Nullable Entity entity) {
         if (!(entity instanceof Player player)) return DeckRiderTilt.isTilted(entity);
+        if (isSeated(player)) return true;
         if (!appliesTo(player)) return false;
 
         if (player.level().isClientSide) {
@@ -179,6 +183,19 @@ public final class PlayerTilt {
             return com.mlh.aero_player_tilt.client.tilt.ClientPlayerTilt.anyTilted();
         }
         return ServerTiltStore.anyBodyActive();
+    }
+
+    @Nullable
+    public static Quaterniond seatTilt(@Nullable Entity passenger, float partialTicks) {
+        Entity vehicle = passenger == null ? null : passenger.getVehicle();
+        if (vehicle == null || vehicle instanceof Player) return null;
+
+        return DeckRiderTilt.orientation(vehicle, partialTicks);
+    }
+
+    public static boolean isSeated(@Nullable Entity passenger) {
+        Entity vehicle = passenger == null ? null : passenger.getVehicle();
+        return vehicle != null && !(vehicle instanceof Player) && DeckRiderTilt.isTilted(vehicle);
     }
 
     private static boolean appliesTo(Player player) {

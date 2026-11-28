@@ -15,6 +15,8 @@ public class EntitySubLevelUtilMixin {
     @Inject(method = "getCustomEntityOrientation", at = @At("HEAD"), cancellable = true)
     private static void aeroCamSync$playerBodyTilt(Entity entity, float partialTicks,
                                                    CallbackInfoReturnable<Quaterniondc> cir) {
+        if (com.mlh.aero_player_tilt.client.tilt.GuiPlayer.upright(entity)) return;
+
         Quaterniond tilt = PlayerTilt.getOrientation(entity, partialTicks);
         if (tilt == null) return;
 
