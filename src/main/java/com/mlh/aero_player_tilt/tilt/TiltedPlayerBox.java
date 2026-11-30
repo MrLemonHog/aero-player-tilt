@@ -466,6 +466,7 @@ public final class TiltedPlayerBox {
     public static Boolean intersects(Entity entity, VoxelShape shape, @Nullable Pose3dc shapeSpace) {
         Quaterniond tilt = PlayerTilt.getRenderOrientation(entity, 1.0f);
         if (tilt == null) return null;
+        if (entity instanceof net.minecraft.world.entity.player.Player && !PlayerTilt.isRenderTilted(entity)) return null;
         tilt = Boots.footing(entity, tilt);
 
         if (shape.isEmpty()) return Boolean.FALSE;
