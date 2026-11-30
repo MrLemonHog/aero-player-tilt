@@ -21,6 +21,22 @@ public class EntityRenderPivotMixin {
     @Unique
     private final Vector3f aero$snap = new Vector3f();
 
+    @Unique
+    private final Matrix4f aero$base = new Matrix4f();
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private <E extends Entity> void aero$keepBase(E entity, double x, double y, double z,
+                                                  float rotationYaw, float partialTicks,
+                                                  PoseStack poseStack, MultiBufferSource buffer,
+                                                  int packedLight, CallbackInfo ci) {
+        aero$base.set(poseStack.last().pose());
+    }
+
+    @Unique
+    private Matrix4f aero$pose(PoseStack poseStack) {
+        return new Matrix4f(aero$base).invert().mul(poseStack.last().pose());
+    }
+
     @Inject(method = "render",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render("
@@ -37,7 +53,7 @@ public class EntityRenderPivotMixin {
 
         Vector3d correction = TiltRenderPivot.correction(entity, partialTicks, new Vector3d());
         if (correction != null) {
-            Vector3f scaled = poseStack.last().pose().getScale(new Vector3f());
+            Vector3f scaled = aero$pose(poseStack).getScale(new Vector3f());
             poseStack.translate(correction.x / aero$axis(scaled.x),
                     correction.y / aero$axis(scaled.y),
                     correction.z / aero$axis(scaled.z));
@@ -45,13 +61,13 @@ public class EntityRenderPivotMixin {
             Vec3 arc = TiltRenderPivot.anchor(entity, partialTicks);
             if (arc != null) {
                 Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-                Matrix4f pose = poseStack.last().pose();
+                Matrix4f pose = aero$pose(poseStack);
                 Vector3f at = pose.transformPosition(new Vector3f());
 
                 aero$snap.set((float) (arc.x - cam.x - at.x),
                         (float) (arc.y - cam.y - at.y),
                         (float) (arc.z - cam.z - at.z));
-                new Matrix4f(pose).invert().transformDirection(aero$snap);
+                pose.invert().transformDirection(aero$snap);
                 poseStack.translate(aero$snap.x, aero$snap.y, aero$snap.z);
             }
         }
