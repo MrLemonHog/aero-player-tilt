@@ -1,4 +1,13 @@
 # Changelog
+## 0.3.3
+
+### Changed
+- The mod no longer kicks you from servers without it, tilt just turns off there([Issue #5](https://github.com/MrLemonHog/aero-player-tilt/issues/5))
+
+### Fixed
+- Fixed ghost blocks when placing a block while standing on its edge([Issue #6](https://github.com/MrLemonHog/aero-player-tilt/issues/6))
+- Fixed the player shadow being offset while tilted with shaders([Issue #7](https://github.com/MrLemonHog/aero-player-tilt/issues/7))
+
 ## 0.3.2
 
 ### Added
