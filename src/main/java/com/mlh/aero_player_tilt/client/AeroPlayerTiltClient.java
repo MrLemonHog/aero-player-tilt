@@ -66,13 +66,6 @@ public class AeroPlayerTiltClient {
         AeroPlayerTilt.LOGGER.info("{} Initialized!", MODID);
     }
 
-    private static void leaveServerWithoutTheMod(Minecraft mc) {
-        if (mc.getConnection() == null) return;
-
-        mc.getConnection().getConnection().disconnect(
-                Component.translatable("disconnect.aero_player_tilt.server_missing"));
-    }
-
     @SubscribeEvent
     public static void onScreenOpen(ScreenEvent.Opening event) {
         if (!(event.getScreen() instanceof TitleScreen)) return;
@@ -84,6 +77,7 @@ public class AeroPlayerTiltClient {
 
     @SubscribeEvent
     static void onClientConnectedToServer(ClientPlayerNetworkEvent.LoggingIn event) {
+        forgetConnection();
         SideManager.beginSession();
 
         if (Minecraft.getInstance().hasSingleplayerServer()) {
@@ -98,6 +92,14 @@ public class AeroPlayerTiltClient {
 
     @SubscribeEvent
     static void onClientDisconnected(ClientPlayerNetworkEvent.LoggingOut event) {
+        forgetConnection();
+        SideManager.reset();
+        if (Config.DEBUG_MESSAGES.get()) {
+            AeroPlayerTilt.LOGGER.info("[AeroPlayerTilt] Disconnected, SideManager reset");
+        }
+    }
+
+    private static void forgetConnection() {
         pendingHandshake = false;
         ClientPlayerTilt.clear();
         com.mlh.aero_player_tilt.apiimpl.ApiRegistry.clearServerControl();
@@ -106,10 +108,6 @@ public class AeroPlayerTiltClient {
         com.mlh.aero_player_tilt.client.utils.SubLevelTracker.forgetDeck();
         com.mlh.aero_player_tilt.client.tilt.BootsController.forget();
         com.mlh.aero_player_tilt.client.debug.FrameTrace.forget();
-        SideManager.reset();
-        if (Config.DEBUG_MESSAGES.get()) {
-            AeroPlayerTilt.LOGGER.info("[AeroPlayerTilt] Disconnected, SideManager reset");
-        }
     }
 
     @SubscribeEvent
@@ -149,8 +147,8 @@ public class AeroPlayerTiltClient {
                 } else {
                     AeroPlayerTilt.LOGGER.warn("[AeroPlayerTilt] Server has no channel for us:"
                             + " either the mod is not installed, or the two sides are running"
-                            + " DIFFERENT CHANNEL VERSIONS (different mod builds). Leaving.");
-                    leaveServerWithoutTheMod(mc);
+                            + " DIFFERENT CHANNEL VERSIONS (different mod builds). Tilt stays off.");
+                    SideManager.setSide(SideManager.Side.NO_SERVER_MOD);
                 }
             } else {
                 if (Config.DEBUG_MESSAGES.get()) {

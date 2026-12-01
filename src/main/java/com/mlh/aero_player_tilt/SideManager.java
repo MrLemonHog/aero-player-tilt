@@ -15,7 +15,8 @@ import org.joml.Quaternionf;
 public class SideManager {
     public enum Side {
         UNKNOWN,
-        CLIENT_SERVER
+        CLIENT_SERVER,
+        NO_SERVER_MOD
     }
 
     private static Side currentSide = Side.UNKNOWN;
