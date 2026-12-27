@@ -1,5 +1,7 @@
 package com.mlh.aero_player_tilt.mixins.client;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mlh.aero_player_tilt.client.tilt.TiltRenderPivot;
 import net.minecraft.client.Minecraft;
@@ -21,20 +23,18 @@ public class EntityRenderPivotMixin {
     @Unique
     private final Vector3f aero$snap = new Vector3f();
 
-    @Unique
-    private final Matrix4f aero$base = new Matrix4f();
-
     @Inject(method = "render", at = @At("HEAD"))
     private <E extends Entity> void aero$keepBase(E entity, double x, double y, double z,
                                                   float rotationYaw, float partialTicks,
                                                   PoseStack poseStack, MultiBufferSource buffer,
-                                                  int packedLight, CallbackInfo ci) {
-        aero$base.set(poseStack.last().pose());
+                                                  int packedLight, CallbackInfo ci,
+                                                  @Share("base") LocalRef<Matrix4f> base) {
+        base.set(new Matrix4f(poseStack.last().pose()));
     }
 
     @Unique
-    private Matrix4f aero$pose(PoseStack poseStack) {
-        return new Matrix4f(aero$base).invert().mul(poseStack.last().pose());
+    private static Matrix4f aero$pose(Matrix4f base, PoseStack poseStack) {
+        return new Matrix4f(base).invert().mul(poseStack.last().pose());
     }
 
     @Inject(method = "render",
@@ -47,13 +47,14 @@ public class EntityRenderPivotMixin {
     private <E extends Entity> void aero$feetPivotOn(E entity, double x, double y, double z,
                                                      float rotationYaw, float partialTicks,
                                                      PoseStack poseStack, MultiBufferSource buffer,
-                                                     int packedLight, CallbackInfo ci) {
+                                                     int packedLight, CallbackInfo ci,
+                                                     @Share("base") LocalRef<Matrix4f> base) {
         aero$snap.zero();
         if (aero$untouched(entity)) return;
 
         Vector3d correction = TiltRenderPivot.correction(entity, partialTicks, new Vector3d());
         if (correction != null) {
-            Vector3f scaled = aero$pose(poseStack).getScale(new Vector3f());
+            Vector3f scaled = aero$pose(base.get(), poseStack).getScale(new Vector3f());
             poseStack.translate(correction.x / aero$axis(scaled.x),
                     correction.y / aero$axis(scaled.y),
                     correction.z / aero$axis(scaled.z));
@@ -61,7 +62,7 @@ public class EntityRenderPivotMixin {
             Vec3 arc = TiltRenderPivot.anchor(entity, partialTicks);
             if (arc != null) {
                 Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-                Matrix4f pose = aero$pose(poseStack);
+                Matrix4f pose = aero$pose(base.get(), poseStack);
                 Vector3f at = pose.transformPosition(new Vector3f());
 
                 aero$snap.set((float) (arc.x - cam.x - at.x),
@@ -103,5 +104,33 @@ public class EntityRenderPivotMixin {
         if (correction == null) return;
 
         poseStack.translate(-correction.x, -correction.y, -correction.z);
+    }
+
+    @Inject(method = "render",
+            at = {
+                    @At(value = "INVOKE",
+                            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow("
+                                    + "Lcom/mojang/blaze3d/vertex/PoseStack;"
+                                    + "Lnet/minecraft/client/renderer/MultiBufferSource;"
+                                    + "Lnet/minecraft/world/entity/Entity;FF"
+                                    + "Lnet/minecraft/world/level/LevelReader;F)V"),
+                    @At(value = "INVOKE",
+                            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderHitbox("
+                                    + "Lcom/mojang/blaze3d/vertex/PoseStack;"
+                                    + "Lcom/mojang/blaze3d/vertex/VertexConsumer;"
+                                    + "Lnet/minecraft/world/entity/Entity;FFFF)V")
+            })
+    private <E extends Entity> void aero$dropRenderOffset(E entity, double x, double y, double z,
+                                                          float rotationYaw, float partialTicks,
+                                                          PoseStack poseStack, MultiBufferSource buffer,
+                                                          int packedLight, CallbackInfo ci,
+                                                          @Share("base") LocalRef<Matrix4f> base) {
+        Vector3f at = aero$pose(base.get(), poseStack).transformPosition(new Vector3f());
+        double dx = x - at.x;
+        double dy = y - at.y;
+        double dz = z - at.z;
+        if (dx * dx + dy * dy + dz * dz < 1.0e-6) return;
+
+        poseStack.translate(dx, dy, dz);
     }
 }
