@@ -1,8 +1,11 @@
 package com.mlh.aero_player_tilt.mixins.sable;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalDoubleRef;
 import com.mlh.aero_player_tilt.tilt.DeckCarryGrace;
 import com.mlh.aero_player_tilt.tilt.DeckFlightAccess;
 import com.mlh.aero_player_tilt.tilt.PlayerTilt;
@@ -20,6 +23,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = SubLevelEntityCollision.class, remap = false)
@@ -84,7 +88,9 @@ public class SubLevelEntityCollisionMixin {
     @WrapOperation(method = "collide",
             at = @At(value = "INVOKE",
                     target = "Lorg/joml/Vector3d;dot(Lorg/joml/Vector3dc;)D",
-                    ordinal = 0))
+                    ordinal = 0),
+            slice = @Slice(from = @At(value = "INVOKE",
+                    target = "Lorg/joml/Vector3d;normalize(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;")))
     private static double aeroCamSync$floorByWorldUp(Vector3d normalizedMtv, Vector3dc entityUp,
                                                      Operation<Double> original,
                                                      @Local(argsOnly = true) Entity entity) {
@@ -97,6 +103,19 @@ public class SubLevelEntityCollisionMixin {
         }
 
         return normalizedMtv.y;
+    }
+
+    @Unique private static final double AERO$FLOOR_MIN_DOT = 0.6;
+
+    @ModifyExpressionValue(method = "collide",
+            at = @At(value = "FIELD",
+                    target = "Ldev/ryanhcode/sable/sublevel/entity_collision/SubLevelCollisionConstants;"
+                            + "VERTICAL_COLLISION_MIN_DOT:D"),
+            slice = @Slice(from = @At(value = "INVOKE",
+                    target = "Lorg/joml/Vector3d;normalize(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;")),
+            require = 0)
+    private static double aeroCamSync$keepSteepFloor(double minDot, @Local(argsOnly = true) Entity entity) {
+        return PlayerTilt.isTilted(entity) ? Math.min(minDot, AERO$FLOOR_MIN_DOT) : minDot;
     }
 
     @WrapOperation(method = "collide",
@@ -270,18 +289,25 @@ public class SubLevelEntityCollisionMixin {
         return StepUpBudget.remaining(entity);
     }
 
-    @WrapOperation(method = "tryStepUp",
-            at = @At(value = "INVOKE",
-                    target = "Lorg/joml/Vector3d;fma(DLorg/joml/Vector3dc;)Lorg/joml/Vector3d;",
-                    ordinal = 2))
-    private static Vector3d aeroCamSync$accountStepUp(Vector3d collisionMotion, double stepUp,
-                                                      Vector3dc up,
-                                                      Operation<Vector3d> original,
-                                                      @Local(argsOnly = true) Entity entity) {
-        StepUpBudget.spend(entity, stepUp);
-        aeroCamSync$recordMtv(entity, "step", new Vector3d(up).mul(stepUp));
+    @Inject(method = "tryStepUp", at = @At("HEAD"))
+    private static void aeroCamSync$beforeStepUp(CallbackInfoReturnable<Boolean> cir,
+                                                 @Local(argsOnly = true) LevelReusedVectors sink,
+                                                 @Local(argsOnly = true) Vector3d collisionMotion,
+                                                 @Share("stepFrom") LocalDoubleRef stepFrom) {
+        stepFrom.set(collisionMotion.dot(sink.entityUpDirection));
+    }
 
-        return original.call(collisionMotion, stepUp, up);
+    @Inject(method = "tryStepUp", at = @At("RETURN"))
+    private static void aeroCamSync$accountStepUp(CallbackInfoReturnable<Boolean> cir,
+                                                  @Local(argsOnly = true) Entity entity,
+                                                  @Local(argsOnly = true) LevelReusedVectors sink,
+                                                  @Local(argsOnly = true) Vector3d collisionMotion,
+                                                  @Share("stepFrom") LocalDoubleRef stepFrom) {
+        double stepUp = collisionMotion.dot(sink.entityUpDirection) - stepFrom.get();
+        if (stepUp <= 0.0) return;
+
+        StepUpBudget.spend(entity, stepUp);
+        aeroCamSync$recordMtv(entity, "step", new Vector3d(sink.entityUpDirection).mul(stepUp));
     }
 
     @Unique
