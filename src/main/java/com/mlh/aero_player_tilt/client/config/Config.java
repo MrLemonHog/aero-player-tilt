@@ -364,7 +364,7 @@ public class Config {
     public static final ModConfigSpec.IntValue CONFIG_SCHEMA_VERSION =
             BUILDER.comment("Config schema version. Do not edit manually.\n" +
                             "Used to detect when a config reset prompt should be shown.")
-                                    .defineInRange("configSchemaVersion", 0, 0, Integer.MAX_VALUE);
+                                    .defineInRange("configSchemaVersion", CURRENT_CONFIG_SCHEMA, 0, Integer.MAX_VALUE);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 

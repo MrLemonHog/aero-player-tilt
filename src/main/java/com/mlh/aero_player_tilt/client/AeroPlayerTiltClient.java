@@ -22,7 +22,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -30,8 +29,6 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
-
-import java.nio.file.Files;
 
 import static com.mlh.aero_player_tilt.AeroPlayerTilt.MODID;
 
@@ -41,9 +38,6 @@ public class AeroPlayerTiltClient {
     private static boolean pendingHandshake = false;
 
     public AeroPlayerTiltClient(ModContainer container) {
-        boolean configExisted = Files.exists(FMLPaths.CONFIGDIR.get().resolve(MODID + "-client.toml"));
-        ConfigMigrationManager.setConfigExisted(configExisted);
-
         container.registerConfig(ModConfig.Type.CLIENT, Config.SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (mc, parent) -> new ModConfigScreen(parent));

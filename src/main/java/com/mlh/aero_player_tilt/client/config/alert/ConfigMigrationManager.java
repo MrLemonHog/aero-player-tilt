@@ -3,12 +3,15 @@ package com.mlh.aero_player_tilt.client.config.alert;
 import com.mlh.aero_player_tilt.client.config.Config;
 
 public class ConfigMigrationManager {
-    private static boolean configExisted = true;
+    private static final int UNVERSIONED_SCHEMA = 7;
+
     private static boolean promptShownThisSession = false;
 
     public static boolean needsResetPrompt() {
-        if (!configExisted) return false;
-        return Config.CONFIG_SCHEMA_VERSION.get() < Config.CURRENT_CONFIG_SCHEMA;
+        int version = Config.CONFIG_SCHEMA_VERSION.get();
+        if (version == 0) version = UNVERSIONED_SCHEMA;
+
+        return version < Config.CURRENT_CONFIG_SCHEMA;
     }
 
     public static void markAccepted() {
@@ -19,9 +22,5 @@ public class ConfigMigrationManager {
 
     public static boolean wasPromptShown() {
         return promptShownThisSession;
-    }
-
-    public static void setConfigExisted(boolean value) {
-        configExisted = value;
     }
 }

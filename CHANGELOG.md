@@ -1,4 +1,13 @@
 # Changelog
+## 0.3.4
+
+### Fixed
+- Fixed compatibility with Sable 2.0.7
+- Fixed the hitbox and the shadow being offset while sneaking on a tilted sublevel([Issue #8](https://github.com/MrLemonHog/aero-player-tilt/issues/8))
+- Fixed sneaking not holding the player on the edge of a sublevel([Issue #9](https://github.com/MrLemonHog/aero-player-tilt/issues/9))
+- Fixed the player briefly losing the sublevel in singleplayer
+- Fixed the false outdated config warning
+
 ## 0.3.3
 
 ### Changed
